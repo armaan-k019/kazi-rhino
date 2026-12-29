@@ -147,6 +147,7 @@ def test_http_contract(bridge):
         assert _post(port, {"text": "undo", "mode": "dictate", "source": "hushtype"})[0] == 200
         assert _post(port, {"text": "dear client, thanks", "mode": "dictate"})[0] == 409
         assert _post(port, {"text": "make a sphere", "mode": "rhino"})[0] == 202
+        assert _post(port, ["undo"])[0] == 400
     finally:
         httpd.shutdown()
 

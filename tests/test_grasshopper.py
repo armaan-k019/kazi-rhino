@@ -143,6 +143,18 @@ def test_garbage_model_reply_falls_back_to_recipe(bridge):
     assert out.build["notes"]
 
 
+def test_model_plan_without_slider_ranges_is_built(bridge):
+    """The model may leave min / max / value out: the dialog and the slider use the same defaults."""
+    reply = LOUVRE_REPLY.replace(', "min": 2, "max": 100, "value": 20', "").replace(', "max": 1, "value": 0.3', "")
+    out = make(bridge, [reply]).handle("build louvres along this curve", "grasshopper")
+    assert out.status == "built", out
+    message = next(a["message"] for c, a in bridge.calls if c == "confirm")
+    assert "count: slider 0–10, start 0" in message and "depth: slider 0.05–10, start 0.05" in message
+    sliders = {o["nickname"]: o["args"] for o in bridge.objects.values() if o["kind"] == "slider"}
+    assert [sliders["count"][k] for k in ("min", "max", "value")] == [0, 10, 0]
+    assert [sliders["depth"][k] for k in ("min", "max", "value")] == [0.05, 10, 0.05]
+
+
 def test_no_model_no_recipe_is_a_clear_error(bridge):
     out = make(bridge).handle("build a kangaroo form-finding mesh", "grasshopper")
     assert out.status == "error" and "--gh-llm" in out.detail
@@ -151,7 +163,8 @@ def test_no_model_no_recipe_is_a_clear_error(bridge):
 def test_parse_plan_variants():
     assert parse_plan(LOUVRE_REPLY).title == "Louvres"
     assert parse_plan("no blocks") is None
-    assert parse_plan("```json\n{bad json}\n```\n```python\nx=1\n```") is None
+    for bad in ("{bad json}", "[1, 2]", '{"inputs": [3]}', '{"inputs": [{"type": "number"}]}'):
+        assert parse_plan(f"```json\n{bad}\n```\n```python\nx=1\n```") is None
 
 
 def test_model_plan_code_runs_in_simulated_rhino():

@@ -81,10 +81,9 @@ def parse_plan(text: str) -> Plan | None:
     if not js or not py:
         return None
     try:
-        data = json.loads(js[0])
-    except json.JSONDecodeError:
+        plan = Plan.from_dict(json.loads(js[0]), code=py[0])
+    except (ValueError, TypeError, AttributeError):   # not JSON, or not shaped like a plan
         return None
-    plan = Plan.from_dict(data, code=py[0])
     if not plan.code.strip() or not plan.outputs:
         return None
     return plan

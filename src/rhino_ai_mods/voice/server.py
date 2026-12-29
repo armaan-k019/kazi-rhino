@@ -66,9 +66,11 @@ def make_handler(pipeline: VoicePipeline):
             try:
                 length = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(length) or b"{}")
+                if not isinstance(body, dict):
+                    raise ValueError("not an object")
                 text = str(body.get("text") or "")
                 mode = body.get("mode") or "rhino"
-            except (ValueError, json.JSONDecodeError):
+            except ValueError:
                 self._reply(400, {"error": "expected JSON {text, mode}"})
                 return
             log.info("[%s] %r", mode, text)

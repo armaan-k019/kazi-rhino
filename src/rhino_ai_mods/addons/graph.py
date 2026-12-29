@@ -159,6 +159,8 @@ class GraphPlan:
                 problems.append(f"node {n.id}: a component needs a name")
             if n.kind == "component" and n.addon and n.addon not in ADDONS:
                 problems.append(f"node {n.id}: unknown add-on {n.addon!r}")
+            if n.kind == "slider" and None in (n.min, n.max, n.value):
+                problems.append(f"node {n.id}: a slider needs value, min and max")
             if n.kind == "script" and not n.code.strip():
                 problems.append(f"node {n.id}: a script needs code")
         for w in self.wires:

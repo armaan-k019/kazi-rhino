@@ -29,6 +29,13 @@ class BuildResult:
         return dict(self.__dict__)
 
 
+def slider_range(inp: Input) -> tuple[float, float, float]:
+    """(min, max, start) of a number input; a model may leave any of them out."""
+    lo = inp.min if inp.min is not None else 0
+    hi = inp.max if inp.max is not None else 10
+    return lo, hi, inp.value if inp.value is not None else lo
+
+
 def describe(plan: Plan, selection_count: int) -> str:
     lines = [plan.summary, ""]
     for inp in plan.inputs:
@@ -40,7 +47,8 @@ def describe(plan: Plan, selection_count: int) -> str:
         elif inp.type == "bool":
             lines.append(f"• {inp.name}: toggle = {inp.value}")
         else:
-            lines.append(f"• {inp.name}: slider {inp.min:g}–{inp.max:g}, start {inp.value:g}")
+            lo, hi, start = slider_range(inp)
+            lines.append(f"• {inp.name}: slider {lo:g}–{hi:g}, start {start:g}")
     lines += ["", "Outputs: " + ", ".join(plan.outputs), "", "Build it in Grasshopper?"]
     return "\n".join(lines)
 
@@ -83,11 +91,9 @@ class Builder(RhinoMessages):
             elif inp.type == "bool":
                 info = self.bridge.call("gh_add_toggle", nickname=inp.name, value=bool(inp.value), **pos)
             else:
-                info = self.bridge.call(
-                    "gh_add_slider", nickname=inp.name, integer=inp.type == "integer",
-                    min=inp.min if inp.min is not None else 0,
-                    max=inp.max if inp.max is not None else 10,
-                    value=inp.value if inp.value is not None else (inp.min or 0), **pos)
+                lo, hi, start = slider_range(inp)
+                info = self.bridge.call("gh_add_slider", nickname=inp.name, integer=inp.type == "integer",
+                                        min=lo, max=hi, value=start, **pos)
             ids[inp.name] = info["guid"]
 
         script_inputs = [{"name": inp.name, "access": "list" if inp.type == "geometry" else "item",

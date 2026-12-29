@@ -500,6 +500,13 @@ def test_learn_saves_a_snapshot(rhino, tmp_path):
     assert catalog.load_learned(tmp_path / "nope.json") is None
 
 
+def test_slider_without_a_range_is_a_clear_problem():
+    plan = GraphPlan.from_dict({"title": "t", "nodes": [
+        {"id": "u", "kind": "slider", "value": 5},
+        {"id": "q", "kind": "component", "names": ["Quad Panels"], "addon": "lunchbox"}]})
+    assert plan.validate() == ["node u: a slider needs value, min and max"]
+
+
 def test_cli(rhino, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "BridgeClient", lambda timeout=900: BridgeClient(port=rhino.port, timeout=10))
     monkeypatch.setattr(audit, "AUDIT_PATH", tmp_path / "audit.json")

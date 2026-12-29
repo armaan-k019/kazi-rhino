@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass
 from typing import Protocol
@@ -98,10 +99,14 @@ class HFLocal:
         self.device = device
         self._tok = None
         self._model = None
+        self._load_lock = threading.Lock()   # the warm-up thread and a request can both get here
+
+    def _ensure_loaded(self) -> None:
+        with self._load_lock:
+            if self._model is None:
+                self._load()
 
     def _load(self) -> None:
-        if self._model is not None:
-            return
         import torch  # noqa: PLC0415
         from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: PLC0415
 
@@ -112,11 +117,10 @@ class HFLocal:
             self.use_command_hint = False
             dtype = torch.bfloat16 if _cpu_has_fast_bf16() else torch.float32
         self._tok = AutoTokenizer.from_pretrained(self.model_id)
-        self._model = AutoModelForCausalLM.from_pretrained(self.model_id, torch_dtype=dtype).to(device)
-        self._model.eval()
+        self._model = AutoModelForCausalLM.from_pretrained(self.model_id, torch_dtype=dtype).to(device).eval()
 
     def complete(self, messages: list[dict], max_tokens: int = 96) -> str:
-        self._load()
+        self._ensure_loaded()
         import torch  # noqa: PLC0415
 
         prompt = self._tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)

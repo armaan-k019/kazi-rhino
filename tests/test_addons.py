@@ -13,7 +13,7 @@ import pytest
 from fakes import addon_fakes, dotnet
 from fakes import rhinocommon as rc
 from rhino_ai_mods.addons import audit, catalog, cli, recipes
-from rhino_ai_mods.addons.graph import GraphBuilder, GraphPlan, describe
+from rhino_ai_mods.addons.graph import GraphPlan, describe
 from rhino_ai_mods.addons.planner import (AddonBuilder, AddonPlanner, named_component,
                                           parse_graph, single_component)
 from rhino_ai_mods.addons.registry import ADDONS, mentioned

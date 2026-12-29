@@ -74,3 +74,15 @@ class BridgeClient:
                     raise BridgeError(resp.get("error", "unknown bridge error"))
                 return resp.get("result")
         raise BridgeError("unreachable")
+
+
+class RhinoMessages:
+    """Mixin for classes with a `bridge`: say() prints a line on Rhino's command line."""
+
+    bridge: BridgeClient
+
+    def say(self, text: str) -> None:
+        try:
+            self.bridge.call("rhino_message", text=text)
+        except Exception:  # noqa: BLE001  (feedback is best-effort)
+            pass

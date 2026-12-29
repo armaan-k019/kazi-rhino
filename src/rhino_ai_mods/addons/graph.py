@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict, dataclass, field
 
-from ..bridge_client import BridgeClient, BridgeError
+from ..bridge_client import BridgeClient, BridgeError, RhinoMessages
 from ..gh.builder import BuildResult
 from .registry import ADDONS
 
@@ -213,16 +213,10 @@ def describe(plan: GraphPlan, selection_count: int) -> str:
     return "\n".join(lines)
 
 
-class GraphBuilder:
+class GraphBuilder(RhinoMessages):
     def __init__(self, bridge: BridgeClient, confirm: bool = True):
         self.bridge = bridge
         self.confirm = confirm
-
-    def say(self, text: str) -> None:
-        try:
-            self.bridge.call("rhino_message", text=text)
-        except Exception:  # noqa: BLE001  (feedback is best-effort)
-            pass
 
     # -- what is installed ---------------------------------------------------- #
     def _spec(self, node: Node) -> dict:

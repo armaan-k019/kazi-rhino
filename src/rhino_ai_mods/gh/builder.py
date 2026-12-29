@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 
-from ..bridge_client import BridgeClient
-from .recipes import Plan
+from ..bridge_client import BridgeClient, RhinoMessages
+from .recipes import Input, Plan
 
 log = logging.getLogger("rhino_voice")
 
@@ -49,18 +49,12 @@ def _messages(info: dict, level: str) -> list[str]:
     return [m["text"] for m in info.get("messages", []) if m["level"] == level]
 
 
-class Builder:
+class Builder(RhinoMessages):
     def __init__(self, bridge: BridgeClient, planner=None, confirm: bool = True, max_repairs: int = 2):
         self.bridge = bridge
         self.planner = planner
         self.confirm = confirm
         self.max_repairs = max_repairs
-
-    def say(self, text: str) -> None:
-        try:
-            self.bridge.call("rhino_message", text=text)
-        except Exception:  # noqa: BLE001  (feedback is best-effort)
-            pass
 
     def build(self, plan: Plan) -> BuildResult:
         result = BuildResult("failed", plan.title, notes=list(plan.notes))

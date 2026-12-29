@@ -222,9 +222,8 @@ def match_recipe(request: str) -> Plan | None:
     from ..voice.rules import words_to_numbers  # noqa: PLC0415
 
     request = words_to_numbers(request.lower())
-    low = request
-    for factory, words in RECIPES.values():  # noqa: B007
-        if any(w in low for w in words):
+    for factory, words in RECIPES.values():
+        if any(w in request for w in words):
             return factory(request)
     return None
 

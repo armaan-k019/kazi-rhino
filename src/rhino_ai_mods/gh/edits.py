@@ -12,7 +12,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 
-from ..bridge_client import BridgeClient
+from ..bridge_client import BridgeClient, RhinoMessages
 
 log = logging.getLogger("rhino_voice")
 
@@ -155,7 +155,7 @@ def _strength(text: str) -> float:
     return _DEFAULT_STEP
 
 
-class Editor:
+class Editor(RhinoMessages):
     """Applies spoken edits to the most recent kazi build through the bridge."""
 
     def __init__(self, bridge: BridgeClient, planner=None, confirm: bool = True):
@@ -168,12 +168,6 @@ class Editor:
     def last_build(self) -> dict | None:
         builds = self.bridge.call("kazi_builds").get("builds", [])
         return builds[-1] if builds else None
-
-    def say(self, text: str) -> None:
-        try:
-            self.bridge.call("rhino_message", text=text)
-        except Exception:  # noqa: BLE001
-            pass
 
     def _params(self, build: dict) -> tuple[dict, dict]:
         return dict(build.get("sliders") or {}), dict(build.get("toggles") or {})

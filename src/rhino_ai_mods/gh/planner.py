@@ -121,10 +121,8 @@ class Planner:
         if recipe is not None:
             user += ("\n\nA tested recipe for this already exists (below). Start from it and only "
                      "change what the request asks for beyond it.\n\n```python\n" + recipe.code + "\n```")
-        messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + _example()},
-                    {"role": "user", "content": user}]
         try:
-            reply = self.backend.complete(messages, max_tokens=6000)
+            reply = self._complete(user)
         except Exception as exc:  # noqa: BLE001  (network, quota, model errors)
             log.warning("Grasshopper model failed (%s)", exc)
             reply = ""
@@ -144,14 +142,7 @@ class Planner:
         prompt = REPAIR_PROMPT.format(errors="\n".join(errors), code=plan.code,
                                       inputs=", ".join(i.name for i in plan.inputs),
                                       outputs=", ".join(plan.outputs))
-        messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + _example()},
-                    {"role": "user", "content": prompt}]
-        try:
-            blocks = _blocks(self.backend.complete(messages, max_tokens=6000), "python")
-        except Exception as exc:  # noqa: BLE001
-            log.warning("repair failed (%s)", exc)
-            return None
-        return blocks[0] if blocks else None
+        return self._script(prompt, "repair")
 
     def edit_code(self, code: str, request: str, inputs: list[str], outputs: list[str]) -> str | None:
         """Ask the model for a changed version of an existing script (same params)."""
@@ -159,11 +150,17 @@ class Planner:
             return None
         prompt = EDIT_PROMPT.format(request=request, code=code, inputs=", ".join(inputs),
                                     outputs=", ".join(outputs))
-        messages = [{"role": "system", "content": SYSTEM_PROMPT + "\n" + _example()},
-                    {"role": "user", "content": prompt}]
+        return self._script(prompt, "edit")
+
+    def _complete(self, prompt: str) -> str:
+        return self.backend.complete([{"role": "system", "content": SYSTEM_PROMPT + "\n" + _example()},
+                                      {"role": "user", "content": prompt}], max_tokens=6000)
+
+    def _script(self, prompt: str, what: str) -> str | None:
+        """The first python block of the model's reply, or None."""
         try:
-            blocks = _blocks(self.backend.complete(messages, max_tokens=6000), "python")
-        except Exception as exc:  # noqa: BLE001
-            log.warning("edit failed (%s)", exc)
+            blocks = _blocks(self._complete(prompt), "python")
+        except Exception as exc:  # noqa: BLE001  (network, quota, model errors)
+            log.warning("%s failed (%s)", what, exc)
             return None
         return blocks[0] if blocks else None

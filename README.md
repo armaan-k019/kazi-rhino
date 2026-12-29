@@ -73,7 +73,7 @@ rhino-voice --dry-run say "make a box ten by ten by five"   # try the mapping wi
 
 ```bash
 uv pip install -e ".[dev,anthropic]"
-pytest                                  # ~190 tests, no Rhino needed, ~25 s
+pytest                                  # ~350 tests, no Rhino needed, ~25 s
 python tools/check_rhino_api.py         # every RhinoCommon/Grasshopper call vs the real Rhino 8 assemblies
 ```
 
@@ -84,7 +84,7 @@ What the tests cover without Rhino:
   objects: UI-thread marshalling, command typing, script params (including Rhino 8's `out`), sliders,
   wiring, groups, selection references, dialogs.
 - **End to end**: dictation HTTP → `rhino-voice` → bridge, and Claude → MCP → `rhino-ai-mcp` → bridge.
-- **API check**: 210 member/overload uses verified against RhinoCommon + Grasshopper 8.36 from NuGet.
+- **API check**: 269 member/overload uses verified against RhinoCommon + Grasshopper 8.36 from NuGet.
 
 What still needs a real Rhino: the actual geometry results in RhinoCommon, and Rhino 8 script
 component internals (`SetSource`, marshalling flags), which aren't in the public assemblies.

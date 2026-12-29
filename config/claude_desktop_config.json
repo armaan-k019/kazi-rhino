@@ -6,7 +6,7 @@
     },
     "rhino-ai-mods": {
       "command": "uv",
-      "args": ["run", "--directory", "C:\\path\\to\\rhino-ai-mods", "rhino-ai-mcp"]
+      "args": ["run", "--directory", "C:\\path\\to\\kazi-rhino", "rhino-ai-mcp"]
     }
   }
 }

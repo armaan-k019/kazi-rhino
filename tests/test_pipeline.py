@@ -1,4 +1,5 @@
 import json
+import socket
 import threading
 import urllib.error
 import urllib.request
@@ -41,6 +42,25 @@ def test_bridge_client_errors(bridge):
     assert c.call("ping") == {"echo": {}}
     with pytest.raises(BridgeError, match="kaboom"):
         c.call("boom")
+
+
+def test_slow_command_is_not_sent_twice(bridge):
+    """Rhino's UI thread was busy: the command is still queued there, so don't queue it again."""
+    answer, dispatch = threading.Event(), bridge._dispatch
+    bridge._dispatch = lambda cmd, args: (cmd == "run_command" and answer.wait(5), dispatch(cmd, args))[1]
+    c = BridgeClient(port=bridge.port, timeout=0.2)
+    with pytest.raises(BridgeError, match="didn't answer 'run_command'"):
+        c.call("run_command", macro="_Delete", enter=True)
+    answer.set()
+    assert c.call("ping") == {"echo": {}}          # and the next call gets its own answer
+    assert bridge.macros() == [("_Delete", True)]
+
+
+def test_bridge_client_reconnects_after_a_dropped_socket(bridge):
+    c = BridgeClient(port=bridge.port)
+    c.call("ping")
+    c._sock.shutdown(socket.SHUT_RDWR)
+    assert c.call("ping") == {"echo": {}}
 
 
 def test_bridge_unreachable():
@@ -127,6 +147,7 @@ def test_http_contract(bridge):
         assert _post(port, {"text": "undo", "mode": "dictate", "source": "hushtype"})[0] == 200
         assert _post(port, {"text": "dear client, thanks", "mode": "dictate"})[0] == 409
         assert _post(port, {"text": "make a sphere", "mode": "rhino"})[0] == 202
+        assert _post(port, ["undo"])[0] == 400
     finally:
         httpd.shutdown()
 

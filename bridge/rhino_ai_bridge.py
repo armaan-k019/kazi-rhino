@@ -17,6 +17,7 @@ Protocol: one JSON object per line.
 Everything that touches Rhino or Grasshopper is marshalled onto Rhino's UI thread.
 """
 
+import itertools
 import json
 import socket
 import threading
@@ -268,7 +269,7 @@ def _describe_param(p, with_data=False):
         try:
             vd = p.VolatileData
             d["data_count"] = int(vd.DataCount)
-            d["data_preview"] = [str(g) for g in list(vd.AllData(True))[:20]]
+            d["data_preview"] = [str(g) for g in itertools.islice(vd.AllData(True), 20)]
         except Exception:  # noqa: BLE001
             pass
     return d

@@ -12,7 +12,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from importlib import resources
 from pathlib import Path
 
@@ -78,9 +78,16 @@ class Catalog:
                                                  str(row[3] or ""), _params(row[4]), _params(row[5])))
         self._by_name: dict[str, list[Component]] = {}
         for c in self.components:
-            self._by_name.setdefault(norm(c.name), []).append(c)
-            if c.nickname and norm(c.nickname) != norm(c.name):
-                self._by_name.setdefault(norm(c.nickname), []).append(c)
+            name, nick = norm(c.name), norm(c.nickname)
+            self._by_name.setdefault(name, []).append(c)
+            if c.nickname and nick != name:
+                self._by_name.setdefault(nick, []).append(c)
+
+    @cached_property
+    def _search_text(self) -> list[tuple[str, str, str]]:
+        """(name, nickname, description + panel) of every component, normalized for search()."""
+        return [(norm(c.name), norm(c.nickname), norm(c.description) + norm(c.panel))
+                for c in self.components]
 
     def addons(self) -> list[str]:
         return sorted(self.meta)
@@ -99,11 +106,9 @@ class Catalog:
         words = [norm(w) for w in query.split() if norm(w)]
         whole = norm(query)
         scored = []
-        for order, c in enumerate(self.components):
+        for order, (c, (name, nick, rest)) in enumerate(zip(self.components, self._search_text)):
             if addon and c.addon != addon:
                 continue
-            name, nick = norm(c.name), norm(c.nickname)
-            rest = norm(c.description) + norm(c.panel)
             if whole and whole == name:
                 s = 100
             elif whole and whole == nick:

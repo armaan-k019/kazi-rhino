@@ -24,7 +24,7 @@ from .registry import ADDONS
 def _check(bridge) -> int:
     report = audit.audit(bridge)
     print("Add-ons")
-    for aid, info in report["addons"].items():
+    for info in report["addons"].values():
         mark = "installed" if info["installed"] else "MISSING  "
         extra = f"  v{info['version']}" if info.get("version") else ""
         print(f"  {mark}  {info['title']}{extra}")

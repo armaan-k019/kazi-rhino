@@ -44,7 +44,11 @@ class BridgeClient:
                 self._sock, self._file = None, None
 
     def call(self, cmd: str, **args: Any) -> Any:
-        """Send one command and return its result. Reconnects once if the socket dropped."""
+        """Send one command and return its result. Reconnects once if the socket dropped.
+
+        A command that gets no answer in time is not sent again: Rhino still has it and runs it
+        when it is free, so a second copy would type the macro or place the component twice.
+        """
         with self._lock:
             for attempt in (1, 2):
                 if self._sock is None:
@@ -56,6 +60,10 @@ class BridgeClient:
                     line = self._file.readline()
                     if not line:
                         raise ConnectionError("bridge closed the connection")
+                except TimeoutError:
+                    self.close()
+                    raise BridgeError(f"Rhino didn't answer '{cmd}' within {self.timeout:g} s (is a command "
+                                      "or dialog open?). It may still run it.") from None
                 except (OSError, ConnectionError):
                     self.close()
                     if attempt == 2:
@@ -66,3 +74,15 @@ class BridgeClient:
                     raise BridgeError(resp.get("error", "unknown bridge error"))
                 return resp.get("result")
         raise BridgeError("unreachable")
+
+
+class RhinoMessages:
+    """Mixin for classes with a `bridge`: say() prints a line on Rhino's command line."""
+
+    bridge: BridgeClient
+
+    def say(self, text: str) -> None:
+        try:
+            self.bridge.call("rhino_message", text=text)
+        except Exception:  # noqa: BLE001  (feedback is best-effort)
+            pass

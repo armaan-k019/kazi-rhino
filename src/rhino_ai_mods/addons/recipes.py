@@ -36,7 +36,7 @@ def _number(text: str, words: str, default: float) -> float:
 
 def _uv(text: str, default: tuple[int, int]) -> tuple[int, int]:
     """'10 by 20', '10 x 20', '12 panels across and 8 up', 'u 10 v 6'."""
-    m = (re.search(rf"\b(\d+) ?(?:by|x|times) ?(\d+)\b", text)
+    m = (re.search(r"\b(\d+) ?(?:by|x|times) ?(\d+)\b", text)
          or re.search(r"\bu ?(?:=|of)? ?(\d+)\D{0,12}\bv ?(?:=|of)? ?(\d+)", text)
          or re.search(r"\b(\d+) (?:\w+ ){0,2}(?:across|wide|horizontal\w*|columns?)\D{0,20}?(\d+) "
                       r"(?:\w+ ){0,2}(?:up|high|tall|vertical\w*|rows?)", text))

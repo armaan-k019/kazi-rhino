@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from dataclasses import asdict, dataclass, field
 
-from ..bridge_client import BridgeClient, BridgeError
+from ..bridge_client import BridgeClient, BridgeError, RhinoMessages
 from ..gh.builder import BuildResult
 from .registry import ADDONS
 
@@ -159,6 +159,8 @@ class GraphPlan:
                 problems.append(f"node {n.id}: a component needs a name")
             if n.kind == "component" and n.addon and n.addon not in ADDONS:
                 problems.append(f"node {n.id}: unknown add-on {n.addon!r}")
+            if n.kind == "slider" and None in (n.min, n.max, n.value):
+                problems.append(f"node {n.id}: a slider needs value, min and max")
             if n.kind == "script" and not n.code.strip():
                 problems.append(f"node {n.id}: a script needs code")
         for w in self.wires:
@@ -213,16 +215,10 @@ def describe(plan: GraphPlan, selection_count: int) -> str:
     return "\n".join(lines)
 
 
-class GraphBuilder:
+class GraphBuilder(RhinoMessages):
     def __init__(self, bridge: BridgeClient, confirm: bool = True):
         self.bridge = bridge
         self.confirm = confirm
-
-    def say(self, text: str) -> None:
-        try:
-            self.bridge.call("rhino_message", text=text)
-        except Exception:  # noqa: BLE001  (feedback is best-effort)
-            pass
 
     # -- what is installed ---------------------------------------------------- #
     def _spec(self, node: Node) -> dict:

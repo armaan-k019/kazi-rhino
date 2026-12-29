@@ -66,9 +66,11 @@ def make_handler(pipeline: VoicePipeline):
             try:
                 length = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(length) or b"{}")
+                if not isinstance(body, dict):
+                    raise ValueError("not an object")
                 text = str(body.get("text") or "")
                 mode = body.get("mode") or "rhino"
-            except (ValueError, json.JSONDecodeError):
+            except ValueError:
                 self._reply(400, {"error": "expected JSON {text, mode}"})
                 return
             log.info("[%s] %r", mode, text)
@@ -115,7 +117,8 @@ def build_pipeline(args) -> VoicePipeline:
     backend = make_backend(args.llm, args.model)
     gh_kind = args.gh_llm or default_gh_llm()
     gh_model = args.gh_model or ("Qwen/Qwen2.5-Coder-32B-Instruct" if gh_kind == "hf-api" else None)
-    gh_backend = make_backend(gh_kind, gh_model)
+    # The same model for both jobs is loaded once.
+    gh_backend = backend if (gh_kind, gh_model) == (args.llm, args.model) else make_backend(gh_kind, gh_model)
     script_planner = Planner(gh_backend)
     planner = AddonPlanner(script_planner)     # add-on requests ("... with LunchBox") first
     builder = None if args.dry_run else AddonBuilder(Builder(BridgeClient(timeout=900), planner,

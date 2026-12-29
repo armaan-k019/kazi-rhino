@@ -13,7 +13,7 @@ import pytest
 from fakes import addon_fakes, dotnet
 from fakes import rhinocommon as rc
 from rhino_ai_mods.addons import audit, catalog, cli, recipes
-from rhino_ai_mods.addons.graph import GraphBuilder, GraphPlan, describe
+from rhino_ai_mods.addons.graph import GraphPlan, describe
 from rhino_ai_mods.addons.planner import (AddonBuilder, AddonPlanner, named_component,
                                           parse_graph, single_component)
 from rhino_ai_mods.addons.registry import ADDONS, mentioned
@@ -498,6 +498,13 @@ def test_learn_saves_a_snapshot(rhino, tmp_path):
     quad = next(c for c in data["components"] if c["name"] == "Quad Panels")
     assert [p["name"] for p in quad["inputs"]] == ["Surface", "U Divisions", "V Divisions"]
     assert catalog.load_learned(tmp_path / "nope.json") is None
+
+
+def test_slider_without_a_range_is_a_clear_problem():
+    plan = GraphPlan.from_dict({"title": "t", "nodes": [
+        {"id": "u", "kind": "slider", "value": 5},
+        {"id": "q", "kind": "component", "names": ["Quad Panels"], "addon": "lunchbox"}]})
+    assert plan.validate() == ["node u: a slider needs value, min and max"]
 
 
 def test_cli(rhino, tmp_path, monkeypatch, capsys):

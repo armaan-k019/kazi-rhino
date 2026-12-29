@@ -83,6 +83,21 @@ def test_selection_and_messages(rhino):
     assert rhino.app.lines == ["[kazi] hello"]
 
 
+def test_data_preview_reads_only_what_it_shows(rhino):
+    class Tree:
+        DataCount = 100000
+
+        def AllData(self, skip_nulls):  # noqa: N802
+            for i in range(self.DataCount):
+                assert i < 20, "read past the preview"
+                yield i
+
+    param = dotnet.Param("pts")
+    param.VolatileData = Tree()
+    d = rhino.mod._describe_param(param, with_data=True)
+    assert d["data_count"] == 100000 and d["data_preview"] == [str(i) for i in range(20)]
+
+
 def test_create_script_with_params_and_code(rhino):
     r = rhino.client.call("gh_create_script", code="a = x", nickname="wave",
                           inputs=[{"name": "pts", "access": "list"}, "amp", "freq"],

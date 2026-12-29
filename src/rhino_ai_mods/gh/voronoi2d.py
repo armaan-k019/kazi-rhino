@@ -21,20 +21,30 @@ def _clip(poly, a, b, c):
     return out
 
 
+def _reach(poly, x, y):
+    """Squared distance from (x, y) beyond which another site can't cut `poly`: twice the way to
+    its farthest corner (a hair more, for rounding)."""
+    return max([(p[0] - x) ** 2 + (p[1] - y) ** 2 for p in poly] or [0.0]) * 4.000001
+
+
 def voronoi_cells(sites, width, height):
     """One convex polygon (list of (x, y)) per site, clipped to [0, width] x [0, height]."""
     rect = [(0.0, 0.0), (width, 0.0), (width, height), (0.0, height)]
     cells = []
     for i, (sx, sy) in enumerate(sites):
         poly = rect
+        reach = _reach(poly, sx, sy)
         for j, (tx, ty) in enumerate(sites):
             if i == j or not poly:
                 continue
             a, b = tx - sx, ty - sy
-            if a == 0 and b == 0:
+            if (a == 0 and b == 0) or a * a + b * b > reach:
                 continue
             c = (tx * tx + ty * ty - sx * sx - sy * sy) / 2.0
-            poly = _clip(poly, a, b, c)
+            clipped = _clip(poly, a, b, c)
+            if clipped != poly:
+                poly = clipped
+                reach = _reach(poly, sx, sy)
         cells.append(poly)
     return cells
 

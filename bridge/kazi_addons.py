@@ -39,8 +39,6 @@ def _as_list(value):
 
 def register(b):
     """b: the bridge module (or a namespace with its globals). Returns the new commands."""
-    import System  # noqa: PLC0415  (only inside Rhino)
-
     on_ui = b.on_ui
     state = {"index": None, "count": -1}
 
@@ -73,6 +71,10 @@ def register(b):
             "obsolete": bool(proxy.Obsolete),
             "n_name": norm(desc.Name),
             "n_nick": norm(desc.NickName),
+            "n_category": norm(getattr(desc, "Category", "")),
+            "n_subcategory": norm(getattr(desc, "SubCategory", "")),
+            "n_description": norm(getattr(desc, "Description", "")),
+            "n_library": norm(lib.Name) if lib is not None else "",
         }
 
     def index():
@@ -94,17 +96,18 @@ def register(b):
         return out
 
     def belongs(entry, categories, libs):
-        """Does this component come from the plug-in described by these tab / library names?"""
-        cat, sub, lib = norm(entry["category"]), norm(entry["subcategory"]), norm(entry["library"])
+        """Does this component come from the plug-in described by these tab / library names?
+        (names as norm() leaves them)"""
+        cat, sub, lib = entry["n_category"], entry["n_subcategory"], entry["n_library"]
         for c in categories:
-            c = norm(c)
             if c and (c == cat or sub.startswith(c) or (len(c) > 3 and (c in cat or c in sub))):
                 return True
-        for name in libs:
-            name = norm(name)
-            if name and name in lib:
-                return True
-        return False
+        return any(name and name in lib for name in libs)
+
+    def scope_of(args):
+        """The normalized (tab names, library names) a request limits the search to."""
+        return ([norm(c) for c in _as_list(args.get("categories")) + _as_list(args.get("category"))],
+                [norm(n) for n in _as_list(args.get("libraries")) + _as_list(args.get("library"))])
 
     # ------------------------------------------------------------------ #
     # resolving a wanted component to an installed one
@@ -141,8 +144,7 @@ def register(b):
                 if e["guid"].lower() == guid:
                     return e, 100, []
         wanted = [norm(n) for n in _as_list(spec.get("names")) + _as_list(spec.get("name"))]
-        categories = _as_list(spec.get("categories")) + _as_list(spec.get("category"))
-        libs = _as_list(spec.get("libraries")) + _as_list(spec.get("library"))
+        categories, libs = scope_of(spec)
         scoped = bool(categories or libs)
         ranked = []
         for e in entries:
@@ -303,8 +305,7 @@ def register(b):
         query = str(args.get("query") or "")
         words = [norm(w) for w in re.split(r"\s+", query) if norm(w)]
         whole = norm(query)
-        categories = _as_list(args.get("categories")) + _as_list(args.get("category"))
-        libs = _as_list(args.get("libraries")) + _as_list(args.get("library"))
+        categories, libs = scope_of(args)
         limit = int(args.get("limit", 20))
 
         def work():
@@ -317,7 +318,7 @@ def register(b):
                 s = score(e, [whole]) if whole else 1
                 if words and not s:
                     hay_name = e["n_name"] + " " + e["n_nick"]
-                    hay_desc = norm(e["description"]) + norm(e["subcategory"])
+                    hay_desc = e["n_description"] + e["n_subcategory"]
                     in_name = sum(1 for w in words if w in hay_name)
                     in_desc = sum(1 for w in words if w in hay_desc)
                     if in_name + in_desc < len(words):
@@ -483,8 +484,7 @@ def register(b):
     def cmd_gh_component_dump(args):
         """A page of the installed component list (for saving a local catalog)."""
         offset, limit = int(args.get("offset", 0)), int(args.get("limit", 200))
-        categories = _as_list(args.get("categories"))
-        libs = _as_list(args.get("libraries"))
+        categories, libs = scope_of(args)
 
         def work():
             entries = [e for e in index() if not e["obsolete"]

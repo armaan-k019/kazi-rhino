@@ -104,19 +104,25 @@ def preflight(bridge: BridgeClient, plan: GraphPlan) -> dict:
                             "tab": real[n.id].get("category")} for n in comps]}
 
 
-def learn(bridge: BridgeClient, path: Path | None = None, with_params: bool = True,
-          page: int = 150) -> dict:
-    """Snapshot every installed component. Reading inputs and outputs creates each component
-    once off-canvas, so the first run can take a minute."""
-    path = Path(path or catalog.LEARNED_PATH)
+def _installed(bridge: BridgeClient, page: int, **args) -> list[dict]:
+    """Every installed component the arguments select, read page by page."""
     comps, offset, total = [], 0, None
     while total is None or offset < total:
-        r = bridge.call("gh_component_dump", offset=offset, limit=page, with_params=with_params)
+        r = bridge.call("gh_component_dump", offset=offset, limit=page, **args)
         total = int(r["total"])
         comps += r["components"]
         offset += page
         if not r["components"]:
             break
+    return comps
+
+
+def learn(bridge: BridgeClient, path: Path | None = None, with_params: bool = True,
+          page: int = 150) -> dict:
+    """Snapshot every installed component. Reading inputs and outputs creates each component
+    once off-canvas, so the first run can take a minute."""
+    path = Path(path or catalog.LEARNED_PATH)
+    comps = _installed(bridge, page, with_params=with_params)
     data = {"saved": time.strftime("%Y-%m-%d %H:%M"), "count": len(comps), "components": comps}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data), encoding="utf-8")
@@ -147,13 +153,7 @@ def audit(bridge: BridgeClient, path: Path | None = None) -> dict:
         addon = ADDONS[aid]
         if not addon.probe_scoped:
             continue
-        installed, offset = [], 0
-        while True:
-            r = bridge.call("gh_component_dump", offset=offset, limit=300, **addon.scope())
-            installed += r["components"]
-            offset += 300
-            if offset >= int(r["total"]) or not r["components"]:
-                break
+        installed = _installed(bridge, 300, **addon.scope())
         have = {catalog.norm(c["name"]) for c in installed} | {catalog.norm(c["nickname"]) for c in installed}
         listed = cat.of(aid)
         known = {catalog.norm(c.name) for c in listed}

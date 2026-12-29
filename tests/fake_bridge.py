@@ -44,7 +44,10 @@ class FakeBridge:
                 resp = {"id": req["id"], "ok": True, "result": self._dispatch(req["cmd"], req["args"])}
             except Exception as exc:  # noqa: BLE001
                 resp = {"id": req["id"], "ok": False, "error": str(exc)}
-            conn.sendall((json.dumps(resp) + "\n").encode())
+            try:
+                conn.sendall((json.dumps(resp) + "\n").encode())
+            except OSError:      # the client gave up waiting
+                return
 
     def close(self):
         self.sock.close()

@@ -7,7 +7,7 @@ import pytest
 
 from fakes import rhinocommon as rc
 from rhino_ai_mods.gh.recipes import match_recipe, stepped_massing, voronoi_facade
-from rhino_ai_mods.gh.voronoi2d import polygon_area, shrink, subdivide, voronoi_cells
+from rhino_ai_mods.gh.voronoi2d import _clip, polygon_area, shrink, subdivide, voronoi_cells
 
 
 @pytest.fixture(autouse=True)
@@ -29,6 +29,20 @@ def test_voronoi_cells_tile_the_rectangle(n):
     for (sx, sy), cell in zip(sites, cells):
         xs, ys = [p[0] for p in cell], [p[1] for p in cell]
         assert min(xs) - 1e-9 <= sx <= max(xs) + 1e-9 and min(ys) - 1e-9 <= sy <= max(ys) + 1e-9
+
+
+def test_skipping_far_sites_changes_nothing():
+    """voronoi_cells skips sites too far away to cut a cell: same cells as cutting by every site."""
+    for seed in range(20):
+        rnd = random.Random(seed)
+        sites = [(rnd.uniform(0, 30), rnd.uniform(0, 12)) for _ in range(rnd.choice([2, 9, 80]))]
+        sites.append(sites[0])
+        for (sx, sy), cell in zip(sites, voronoi_cells(sites, 30.0, 12.0)):
+            poly = [(0.0, 0.0), (30.0, 0.0), (30.0, 12.0), (0.0, 12.0)]
+            for tx, ty in sites:
+                if (tx, ty) != (sx, sy):
+                    poly = _clip(poly, tx - sx, ty - sy, (tx * tx + ty * ty - sx * sx - sy * sy) / 2.0)
+            assert cell == poly
 
 
 def test_shrink_and_subdivide():
